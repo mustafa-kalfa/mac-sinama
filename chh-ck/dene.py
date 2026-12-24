@@ -1,8 +1,8 @@
 """CHH / CK uzantısının Mac kurulumunu GitHub'ın Mac'inde baştan sona dener. Paketin kendisi değiştirilmez, düğmelere gerçek fareyle basılır.
 Kullanım: python3 dene.py <CHH|CK> <mac.zip> <eski sürümün zip'i> <yardımcı> <çıktı klasörü>
-KISA=true ise veritabanı indirilmez, yalnız pencere, düğme, uyarı ve güncelleme denenir."""
+KISA=true ise veritabanı indirilmez, yalnız pencere, düğme, uyarı ve güncelleme denenir. YALNIZ=<desen> yalnız adı uyan denemeleri çalıştırır."""
 import sys, os, re, json, glob, time, shutil, signal, hashlib, zipfile, platform, plistlib, subprocess, unicodedata
-AD, PAKET, ESKI, YARD, CIK = sys.argv[1:6]; KISA = os.environ.get("KISA") == "true"; k = AD.lower(); CIK = os.path.abspath(CIK); os.makedirs(CIK, exist_ok=True)
+AD, PAKET, ESKI, YARD, CIK = sys.argv[1:6]; KISA = os.environ.get("KISA") == "true"; YALNIZ = os.environ.get("YALNIZ") or ""; k = AD.lower(); CIK = os.path.abspath(CIK); os.makedirs(CIK, exist_ok=True)
 SUR = {"CHH": "2.7.0", "CK": "1.8.0"}[AD]; DBAD = AD + "_Veri_Tabani.sqlite"; ZIP_BOY = {"CHH": 1542128511, "CK": 1382620932}[AD]
 IZ = {"CHH": "9d3830e63394e008d649c9c902b7e1d198e35b75c8aea4fdeb65db9e863798c9", "CK": "4e56a100056fbfede949dad9d6e7dbaf82396fa2665da577c7218e7d77f7414c"}[AD]
 EV = os.path.expanduser("~"); DES = os.path.join(EV, "Library", "Application Support"); VERI = os.path.join(DES, AD); KOK = os.path.join(VERI, "kurulum"); DB = os.path.join(VERI, DBAD); GUN = os.path.join(VERI, "kurulum-hata.log")
@@ -10,7 +10,10 @@ MIM = "arm64" if platform.machine() == "arm64" else "x86_64"; BURA = os.path.dir
 sonuc = []; T0 = time.time(); nfc = lambda s: unicodedata.normalize("NFC", s)
 def cal(*a, sure=120, **kw):
     r = subprocess.run(a, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=sure, **kw); return r.returncode, r.stdout.decode("utf-8", "replace").strip()
-def yard(*a): return json.loads(cal(YARD, *map(str, a))[1] or "null")
+def yard(*a):
+    o = cal(YARD, *map(str, a))[1].split("\n")
+    try: return json.loads(o[-1])
+    except ValueError: print("    yardımcı:", a[0], o[-3:], flush=True); return []
 def olmali(k_, y): 
     if not k_: raise AssertionError(y)
 def olana(is_, sn, ad, ara=.3):
@@ -22,7 +25,7 @@ def olana(is_, sn, ad, ara=.3):
         time.sleep(ara)
 def sina(ad, uzun=False):
     def sar(f):
-        if uzun and KISA: return
+        if (uzun and KISA) or (YALNIZ and not ad.startswith("Paket") and not re.search(YALNIZ, ad)): return
         t = time.time(); g = True
         try: n = f() or ""
         except Exception as e: g = False; n = "%s%s" % ("" if isinstance(e, AssertionError) else type(e).__name__ + ": ", e)
@@ -136,8 +139,11 @@ def _():
 @sina("Pencere hata yüzünden açılamazsa kullanıcıya söyleniyor")
 def _():
     b = os.path.join(CEKME, "Bozuk.app"); cal("/usr/bin/ditto", APP, b); open(b + "/Contents/Resources/Dosyalar/gorunum.py", "w").write('raise RuntimeError("deneme hatasi")\n'); cal("/usr/bin/open", "-n", b)
-    olana(lambda: surecler("/usr/bin/osascript"), 40, "uyarı penceresi"); time.sleep(2); masaustu("13-acilamadi"); g = open(GUN, encoding="utf-8").read(); cal("/usr/bin/pkill", "-x", "osascript"); olmali("deneme hatasi" in g, "günlükte sebep yok: " + g[-400:])
-    olana(lambda: not os.path.isdir(KOK), 15, "geçici kopyanın silinmesi"); return " | ".join(yard("oku", CIK + "/13-acilamadi.png") or [])[:500]
+    t = time.time(); p = olana(lambda: surecler("/usr/bin/osascript"), 40, "uyarı süreci")[0][0]
+    try: w = olana(lambda: next((w for w in yard("liste") if w["pid"] == p and w["h"] > 60), None), 30, "uyarı penceresinin görünmesi")
+    except AssertionError: print("    süreç:", cal("/bin/ps", "-o", "pid=,ppid=,stat=,etime=", "-p", str(p))[1], "\n", cal("/usr/bin/sample", str(p), "1")[1][:3000], "\n", [(w["sahip"], w["pid"], w["kat"], w["w"], w["h"]) for w in yard("liste")], flush=True); raise
+    sn = time.time() - t; time.sleep(1); masaustu("13-acilamadi"); g = open(GUN, encoding="utf-8").read(); cal("/usr/bin/pkill", "-x", "osascript"); olmali("deneme hatasi" in g, "günlükte sebep yok: " + g[-400:])
+    olana(lambda: not os.path.isdir(KOK), 15, "geçici kopyanın silinmesi"); return "%.1f sn sonra göründü (%dx%d) | " % (sn, w["w"], w["h"]) + " | ".join(yard("oku", CIK + "/13-acilamadi.png") or [])[:500]
 @sina("Pencerenin dört durumu, üç dilde (görüntü)")
 def _():
     R = APP + "/Contents/Resources"; py = "%s/python-%s/bin/python3.13" % (R, MIM); mb = ZIP_BOY >> 20; eksik = []; tam = {"claude": True, "codex": True, "antigravity": True}; ekl = {"claude": "eklendi", "codex": "eklendi", "antigravity": "eklendi"}
@@ -152,7 +158,7 @@ def _():
     olmali(not eksik, "alınamadı: %s" % eksik)
 @sina("İnternetten inmiş gibi: macOS'un ilk açılış uyarısı (yalnız görüntü)")
 def _():
-    cal("/usr/bin/defaults", "write", "-g", "AppleLanguages", "-array", "tr-TR", "en-US"); cal("/usr/bin/killall", "CoreServicesUIAgent"); cal("/usr/bin/xattr", "-r", "-w", "com.apple.quarantine", "0083;%x;Safari;" % time.time(), APP); time.sleep(1)
+    cal("/usr/bin/defaults", "write", "-g", "AppleLanguages", "-array", "tr-TR", "en-US"); cal("/usr/bin/killall", "CoreServicesUIAgent"); cal("/usr/bin/xattr", "-r", "-w", "com.apple.quarantine", "0083;%x;Safari;" % int(time.time()), APP); time.sleep(1)
     s = cal("/usr/sbin/spctl", "-a", "-vv", APP)[1]; subprocess.Popen(["/usr/bin/open", APP]); time.sleep(12); masaustu("30-gatekeeper"); y = " | ".join(yard("oku", CIK + "/30-gatekeeper.png") or [])[:600]; ac = bool([1 for p, c in surecler(KOK + "/")]); cal("/usr/bin/killall", "CoreServicesUIAgent")
     return "spctl: %s; kurulum %s; ekrandaki yazı: %s" % (s.replace("\n", " ")[-160:], "AÇILDI" if ac else "engellendi", y)
 

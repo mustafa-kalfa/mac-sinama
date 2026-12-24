@@ -20,7 +20,8 @@ case "tikla":
 case "oku":
   let g = NSImage(contentsOfFile: a[2])!.cgImage(forProposedRect: nil, context: nil, hints: nil)!
   let r = VNRecognizeTextRequest(); r.recognitionLevel = .accurate; r.usesLanguageCorrection = false; r.recognitionLanguages = a.count > 3 ? [a[3]] : ["tr-TR", "en-US"]
-  try! VNImageRequestHandler(cgImage: g).perform([r])
+  do { try VNImageRequestHandler(cgImage: g).perform([r]) }
+  catch { r.usesCPUOnly = true; try? VNImageRequestHandler(cgImage: g).perform([r]) }      // Apple işlemcili sanal Mac'te ekran kartı yoktur
   yaz((r.results ?? []).compactMap { $0.topCandidates(1).first?.string })
 case "guven": yaz(["erisilebilirlik": AXIsProcessTrusted(), "ekran": CGPreflightScreenCaptureAccess()])
 default: exit(2)

@@ -10,6 +10,9 @@ on:
         description: Veritabanını indirmeden yalnız pencereyi dene
         type: boolean
         default: false
+      yalniz:
+        description: Yalnız adı bu desene uyan denemeler (boş bırakılırsa hepsi)
+        default: ''
 
 # Taslak sürümü yalnız yazma yetkisi görebilir; başka bir şey yazılmaz.
 permissions:
@@ -46,11 +49,13 @@ jobs:
           ls -l "$RUNNER_TEMP/indirilen"
       - name: Claude masaüstünü kur
         continue-on-error: true
-        run: brew install --cask claude
+        # Homebrew'un indirme işareti ilk açılışta "internetten indirildi" sorusu çıkarır ve denemeyi durdurur
+        run: brew install --cask claude && xattr -dr com.apple.quarantine /Applications/Claude.app
       - name: Kur, dene, kaldır
         env:
           UZANTI: ${{ matrix.uzanti }}
           KISA: ${{ inputs.kisa }}
+          YALNIZ: ${{ inputs.yalniz }}
         run: |
           swiftc -O chh-ck/yardimci.swift -o "$RUNNER_TEMP/yardimci"
           python3 -u chh-ck/dene.py "$UZANTI" "$RUNNER_TEMP/indirilen/mac.zip" "$RUNNER_TEMP/indirilen/eski.zip" "$RUNNER_TEMP/yardimci" "$GITHUB_WORKSPACE/cikti"
