@@ -81,8 +81,12 @@ async function baglan(kapi, sayfa) {
 
 // ---- paket
 const kurulumApp = path.join(PAKET, "Müstedrek", "[MacOS] Müstedrek Kurulumu.app");
-const surecVar = (desen) => calistir("/usr/bin/pgrep", "-f", desen).kod === 0;
-const programAcik = () => surecVar(`^${KURULU}/Contents/MacOS/`);
+// Süreçler ps'ten okunur ve adlar NFC'ye çevrilir: macOS "ü" harfini süreç yolunda ayrışık (NFD) verebilir, pgrep o zaman eşleşmez.
+const surecler = (bas) => calistir("/bin/ps", "-axww", "-o", "pid=,command=").yazi.split("\n").map((l) => l.trim().match(/^(\d+) (.*)$/))
+  .filter((e) => e && e[2].normalize("NFC").startsWith(bas.normalize("NFC"))).map((e) => ({ pid: +e[1], komut: e[2] }));
+const programSurecleri = () => surecler(`${KURULU}/Contents/MacOS/`);
+const programAcik = () => programSurecleri().length > 0;
+const oldur = (l) => { for (const s of l) try { process.kill(s.pid); } catch {} };
 let kapi = 9300;
 async function kurulumuAc() {
   kapi++;
@@ -95,7 +99,7 @@ async function kurulumuAc() {
 }
 async function kurulumuKapat(p) {
   await p.tikla("#kKapat"); p.birak();
-  await olana(() => !surecVar(`${VERI}/kurulum/${AD}.app/Contents/MacOS/`), 20, "kurulum penceresinin kapanması");
+  await olana(() => !surecler(`${VERI}/kurulum/${AD}.app/Contents/MacOS/`).length, 20, "kurulum penceresinin kapanması");
 }
 
 console.log(`${MIMARI}, macOS ${calistir("/usr/bin/sw_vers", "-productVersion").yazi}`);
@@ -160,6 +164,16 @@ await sina("Program kendiliğinden açılıyor ve açık kalıyor", async () => 
   olmali(programAcik(), "program açıldıktan sonra kapandı");
   masaustu("05-program-masaustu");
 });
+await sina("Kurulumun açık program araması (pgrep) eşleşiyor", () => {
+  // kurulum-mac.js surecDeseni() ile aynı desen
+  const desen = (y) => y.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "/Contents/MacOS/";
+  const k = programSurecleri()[0]?.komut || "";
+  const bicim = k.includes(AD.normalize("NFD")) ? "NFD" : k.includes(AD.normalize("NFC")) ? "NFC" : "?";
+  const dene = (y, dil) => (spawnSync("/usr/bin/pgrep", ["-f", desen(y)], { env: dil ? { LC_ALL: dil } : {} }).status === 0 ? "evet" : "hayır");
+  const not = `süreç yolu ${bicim}; NFC desen: ${dene(KURULU.normalize("NFC"))} (UTF-8 ortamda ${dene(KURULU.normalize("NFC"), "en_US.UTF-8")}); NFD desen: ${dene(KURULU.normalize("NFD"))} (UTF-8 ortamda ${dene(KURULU.normalize("NFD"), "en_US.UTF-8")})`;
+  olmali(dene(KURULU.normalize("NFC")) === "evet", not);
+  return not;
+});
 await sina("Arka plan koruması kayıtlı", async () => {
   await olana(() => varMi(PLIST), 15, "LaunchAgent dosyası");
   await olana(() => calistir("/bin/launchctl", "print", `gui/${os.userInfo().uid}/com.mustafakalfa.samilekitapekle.bekci`).kod === 0, 15, "launchd kaydı");
@@ -167,7 +181,7 @@ await sina("Arka plan koruması kayıtlı", async () => {
 await sina("Kurulum penceresinin kapanması", () => kurulumuKapat(p));
 
 await sina("Program penceresi, iki sekme, üç dil", async () => {
-  calistir("/usr/bin/pkill", "-f", `^${KURULU}/Contents/MacOS/`);
+  oldur(programSurecleri());
   await olana(() => !programAcik(), 15, "programın kapanması");
   execFileSync("/usr/bin/open", ["-n", KURULU, "--args", "--remote-debugging-port=9290", "--remote-allow-origins=*"]);
   const u = await baglan(9290, "index.html");
@@ -201,7 +215,8 @@ await sina("Kaldır: program açıkken soruyor, sonra siliyor", async () => {
   await olana(() => p.js(`!document.querySelector("#kPerde").hidden`), 10, "onay kartı");
   await bekle(500); await p.goruntu("07-kaldir-onay");
   await p.tikla("#onayEvet");
-  await olana(async () => /açık/.test(await p.yazi("#onayBaslik")) && p.js(`!document.querySelector("#kPerde").hidden`), 15, "program açık sorusu");
+  await olana(async () => /Kaldırıldı/.test(await p.yazi("#kAdim")) || (/açık/.test(await p.yazi("#onayBaslik")) && p.js(`!document.querySelector("#kPerde").hidden`)), 60, "program açık sorusu");
+  if (/Kaldırıldı/.test(await p.yazi("#kAdim"))) { await p.goruntu("08-sormadan-kaldirdi"); throw new Error("açık programı fark etmedi, sormadan sildi"); }
   await bekle(500); await p.goruntu("08-program-acik");
   await p.tikla("#onayEvet");
   await olana(async () => /Kaldırıldı/.test(await p.yazi("#kAdim")), 60, "kaldırmanın bitmesi");
@@ -224,7 +239,7 @@ await sina("Kurulum penceresinin yedi durumu, üç dilde", () => {
   olmali(!eksik.length, "görüntü alınamadı: " + eksik.join(", "));
 });
 try { p?.birak(); } catch {}
-calistir("/usr/bin/pkill", "-f", `${VERI}/kurulum/`);
+oldur([...programSurecleri(), ...surecler(`${VERI}/kurulum/`)]);
 
 // ---- çıktı
 for (const ad of ["kurulum-hata.log", "ayar.json"]) if (varMi(path.join(VERI, ad))) fs.copyFileSync(path.join(VERI, ad), path.join(CIKTI, ad));
