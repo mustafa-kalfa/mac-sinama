@@ -1,0 +1,62 @@
+name: CHH ve CK Mac denemesi
+
+on:
+  workflow_dispatch:
+    inputs:
+      etiket:
+        description: Bu depodaki taslak sürümün etiketi
+        default: sinama-chh-ck
+      kisa:
+        description: Veritabanını indirmeden yalnız pencereyi dene
+        type: boolean
+        default: false
+
+# Taslak sürümü yalnız yazma yetkisi görebilir; başka bir şey yazılmaz.
+permissions:
+  contents: write
+
+jobs:
+  sina:
+    name: ${{ matrix.uzanti }} ${{ matrix.kisa }}
+    runs-on: ${{ matrix.makine }}
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        uzanti: [CHH, CK]
+        makine: [macos-26, macos-26-intel]
+        include:
+          - { makine: macos-26, kisa: arm64 }
+          - { makine: macos-26-intel, kisa: x64 }
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Paketleri indir
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ETIKET: ${{ inputs.etiket }}
+          UZANTI: ${{ matrix.uzanti }}
+          ESKI: ${{ matrix.uzanti == 'CHH' && '2.6.6' || '1.7.6' }}
+        run: |
+          k=$(echo "$UZANTI" | tr 'A-Z' 'a-z')
+          mkdir -p "$RUNNER_TEMP/indirilen"
+          gh release download "$ETIKET" -R "$GITHUB_REPOSITORY" -p "$k-uzantisi-*-mac.zip" -O "$RUNNER_TEMP/indirilen/mac.zip"
+          curl -fsSL "https://mustafakalfa.com/indir/$k-uzantisi-$ESKI.zip" -o "$RUNNER_TEMP/indirilen/eski.zip"
+          ls -l "$RUNNER_TEMP/indirilen"
+      - name: Claude masaüstünü kur
+        continue-on-error: true
+        run: brew install --cask claude
+      - name: Kur, dene, kaldır
+        env:
+          UZANTI: ${{ matrix.uzanti }}
+          KISA: ${{ inputs.kisa }}
+        run: |
+          swiftc -O chh-ck/yardimci.swift -o "$RUNNER_TEMP/yardimci"
+          python3 -u chh-ck/dene.py "$UZANTI" "$RUNNER_TEMP/indirilen/mac.zip" "$RUNNER_TEMP/indirilen/eski.zip" "$RUNNER_TEMP/yardimci" "$GITHUB_WORKSPACE/cikti"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: chh-ck-${{ matrix.uzanti }}-${{ matrix.kisa }}
+          path: cikti
+          retention-days: 14
