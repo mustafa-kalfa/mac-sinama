@@ -98,7 +98,8 @@ async function kurulumuAc() {
   return p;
 }
 async function kurulumuKapat(p) {
-  await p.tikla("#kKapat"); p.birak();
+  // program tıklamanın yanıtını vermeden kapanabilir: yanıt beklenmez, sürecin bitmesine bakılır
+  await Promise.race([p.tikla("#kKapat").catch(() => {}), bekle(3000)]); p.birak();
   await olana(() => !surecler(`${VERI}/kurulum/${AD}.app/Contents/MacOS/`).length, 20, "kurulum penceresinin kapanması");
 }
 
@@ -202,10 +203,12 @@ await sina("Program penceresi, iki sekme, üç dil", async () => {
 await sina("OCR yardımcısı (Apple Vision)", () => {
   const ocr = KURULU + "/Contents/Resources/motor/samile-ocr";
   const d = calistir(ocr, "diller").yazi;
-  olmali(/ar-SA/.test(d) && /tr-TR/.test(d), "Arapça ya da Türkçe yok: " + d.slice(0, 300));
-  const r = spawnSync(ocr, [], { input: `tr-TR\t${path.join(CIKTI, "04-kuruldu.png")}\n`, encoding: "utf8", timeout: 90000 });
+  olmali(/ar-SA/.test(d), "Arapça yok: " + d.slice(0, 300));
+  const tr = /tr-TR/.test(d);                               // macOS 15'in Vision'ında Türkçe yok, 26'da var
+  const r = spawnSync(ocr, [], { input: `${tr ? "tr-TR" : "en-US"}\t${path.join(CIKTI, "04-kuruldu.png")}\n`, encoding: "utf8", timeout: 90000 });
   fs.writeFileSync(path.join(CIKTI, "ocr.json"), (r.stdout || "") + (r.stderr || ""));
   olmali(/kopyaland|masa|kapat|haz/i.test(r.stdout || ""), "kurulum penceresinin görüntüsünü okuyamadı: " + ((r.stdout || "") + (r.stderr || "")).slice(0, 300));
+  return tr ? "Arapça ve Türkçe var" : "Arapça var, bu macOS'ta Türkçe yok (en-US ile okundu)";
 });
 
 await sina("Kaldır: program açıkken soruyor, sonra siliyor", async () => {
