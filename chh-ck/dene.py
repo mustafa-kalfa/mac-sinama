@@ -148,29 +148,6 @@ def _(): p = pen[0]; uzanti_kaldir(); olana(lambda: not os.path.exists(VERI + "/
 def _():
     p = Kur(APP); p.tikla(745, 460); olana(lambda: os.path.isfile(VERI + "/python/bin/python3.13") and os.path.isfile(VERI + "/uygulama/%s-Extension.mcpb" % AD), 60, "yeniden kurulum"); time.sleep(6); cal("/usr/bin/pkill", "-x", "Claude"); uzanti_koy(); p.kapat()
     p = Kur(APP); kaldir_bas(p, "14-ikinci-kaldir"); time.sleep(5); p.kapat(); olmali(os.path.isdir(VERI + "/python"), "Python uzantı dururken silindi"); time.sleep(12); olmali(os.path.isdir(VERI + "/python"), "Python uzantı dururken silindi"); uzanti_kaldir(); t = time.time(); olana(lambda: not os.path.exists(VERI + "/python"), 25, "Python'ın silinmesi"); time.sleep(1); return "%.0f sn sonra silindi, kalan: %s" % (time.time() - t, os.listdir(VERI) if os.path.isdir(VERI) else "hiçbir şey")
-if "Deney" in YALNIZ:      # uyarı penceresi hangi yolla kaç saniyede çıkıyor
-    ALERT = """ObjC.import("Cocoa"); function run(a) { var n = $.NSAlert.alloc.init; $.NSApplication.sharedApplication.setActivationPolicy(1); n.messageText = a[1]; n.informativeText = a[0]; $.NSApp.activateIgnoringOtherApps(true); n.runModal }"""
-    BILDIR = """ObjC.import("CoreFoundation"); ObjC.bindFunction("CFUserNotificationDisplayAlert", ["int", ["double", "unsigned long", "void *", "void *", "void *", "id", "id", "id", "id", "id", "void *"]]); function run(a) { $.CFUserNotificationDisplayAlert(0, 2, null, null, null, $(a[1]), $(a[0]), $("OK"), $(), $(), null) }"""
-    YOL = {"bugünkü": None, "NSAlert": "/usr/bin/osascript -l JavaScript -e '" + ALERT + "' \"$1\" \"$AD\"", "bildirim": "/usr/bin/osascript -l JavaScript -e '" + BILDIR + "' \"$1\" \"$AD\"",
-           "launchd": "/bin/launchctl submit -l com.hd.uyari.$$ -- /usr/bin/osascript -e \"display dialog \\\"$1\\\" buttons {\\\"OK\\\"} default button 1 with title \\\"$AD\\\"\"", "metin": '/usr/bin/open -e "$GUNLUK"'}
-    def pencereler(): return {(w["sahip"], w["w"], w["h"]) for w in yard("liste") if w["h"] > 60 and w["sahip"] not in ("Dock", "Window Server", "Finder", "Claude")}
-    def gorunme(baslat, sn=30):
-        cal("/usr/bin/pkill", "-x", "osascript"); time.sleep(2); once = pencereler(); t = time.time(); baslat()
-        try: n = "%s %.1f sn" % (olana(lambda: pencereler() - once, sn, "pencere", .5), time.time() - t)
-        except AssertionError: n = "%d sn'de çıkmadı" % sn
-        return n
-    @sina("Deney: uyarı penceresinin çıkma süresi")
-    def _():
-        o = ["doğrudan " + gorunme(lambda: subprocess.Popen(["/usr/bin/osascript", "-e", 'display dialog "deneme" buttons {"OK"}']))]; B = APP + "/Contents/MacOS/kurulum"; ilk = open(B, encoding="utf-8").read(); b = os.path.join(CEKME, "Deney.app"); u = next(l for l in ilk.split("\n") if l.startswith("uyar() {"))
-        for acis in ("open", "kabuk"):
-            for ad, y in YOL.items():
-                if acis == "kabuk" and ad not in ("bugünkü",): continue
-                shutil.rmtree(b, ignore_errors=True); cal("/usr/bin/ditto", APP, b); os.remove(b + "/Contents/Resources/Dosyalar/kurulum_gui.py"); open(b + "/Contents/MacOS/kurulum", "w", encoding="utf-8").write(ilk if y is None else ilk.replace(u, "uyar() { " + y + "; }"))      # dosya eksik: başlatıcı hemen uyarır
-                o.append("%s/%s %s" % (acis, ad, gorunme((lambda: cal("/usr/bin/open", "-n", b)) if acis == "open" else (lambda: subprocess.Popen([b + "/Contents/MacOS/kurulum"]))))); print("   ", o[-1], flush=True); masaustu("deney-%s-%s" % (acis, ad))
-                q = surecler("/usr/bin/osascript")
-                if ad == "bugünkü" and q and "çıkmadı" in o[-1]: print(re.sub(r"  \[0x\w+\]|load address \S+", "", cal("/usr/bin/sample", str(q[0][0]), "1")[1])[1500:9000], flush=True); print(cal("/bin/ps", "-axo", "pid,ppid,stat,command")[1][-2500:], flush=True)
-                cal("/usr/bin/pkill", "-x", "osascript"); cal("/usr/bin/pkill", "-x", "TextEdit"); time.sleep(2)
-        return "; ".join(o)
 @sina("Pencere hata yüzünden açılamazsa kullanıcıya söyleniyor")
 def _():
     b = os.path.join(CEKME, "Bozuk.app"); cal("/usr/bin/ditto", APP, b); open(b + "/Contents/Resources/Dosyalar/gorunum.py", "w").write('raise RuntimeError("deneme hatasi")\n'); cal("/usr/bin/open", "-n", b)
