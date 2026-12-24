@@ -148,6 +148,26 @@ def _(): p = pen[0]; uzanti_kaldir(); olana(lambda: not os.path.exists(VERI + "/
 def _():
     p = Kur(APP); p.tikla(745, 460); olana(lambda: os.path.isfile(VERI + "/python/bin/python3.13") and os.path.isfile(VERI + "/uygulama/%s-Extension.mcpb" % AD), 60, "yeniden kurulum"); time.sleep(6); cal("/usr/bin/pkill", "-x", "Claude"); uzanti_koy(); p.kapat()
     p = Kur(APP); kaldir_bas(p, "14-ikinci-kaldir"); time.sleep(5); p.kapat(); olmali(os.path.isdir(VERI + "/python"), "Python uzantı dururken silindi"); time.sleep(12); olmali(os.path.isdir(VERI + "/python"), "Python uzantı dururken silindi"); uzanti_kaldir(); t = time.time(); olana(lambda: not os.path.exists(VERI + "/python"), 25, "Python'ın silinmesi"); time.sleep(1); return "%.0f sn sonra silindi, kalan: %s" % (time.time() - t, os.listdir(VERI) if os.path.isdir(VERI) else "hiçbir şey")
+if "Deney" in YALNIZ:      # uyarı penceresi hangi yolla kaç saniyede çıkıyor
+    PEN = "\nexcept BaseException: yaz(traceback.format_exc()); raise'"
+    GERI = "\nexcept BaseException: yaz(traceback.format_exc()); raise\nfinally:\n    import os\n    if os.path.exists(\"../acilamadi\"): os.execv(\"/bin/bash\", [\"bash\", os.environ[\"HD_BASLATICI\"], \"acilamadi\"])'"
+    def geri(b):      # Python kapanmadan önce aynı süreç başlatıcıya döner ve uyarıyı o gösterir
+        assert PEN in b and "\nif [ \"$(/usr/sbin/sysctl" in b
+        b = b.replace(PEN, GERI).replace("\nif [ \"$(/usr/sbin/sysctl", "\nif [ \"$1\" = acilamadi ]; then acilamadi; exit 1; fi\nif [ \"$(/usr/sbin/sysctl", 1).replace("export PYTHONDONTWRITEBYTECODE=1", "export PYTHONDONTWRITEBYTECODE=1 HD_BASLATICI=\"$BEN\"").replace("\nR=", "\nBEN=\"$(cd \"$(dirname \"$0\")\" && pwd)/kurulum\"\nR=", 1)
+        return b.replace("    /bin/rm -rf \"$CALISMA\"; acilamadi\n", "")
+    temiz = lambda b: b.replace('uyar() { /usr/bin/osascript', 'uyar() { /usr/bin/env -i HOME="$HOME" PATH=/usr/bin:/bin /usr/bin/osascript')
+    def gorunme(baslat, sn=75):
+        cal("/usr/bin/pkill", "-x", "osascript"); time.sleep(2); t = time.time(); baslat()
+        try: olana(lambda: any(w["sahip"].lower().startswith("osascript") or (w["h"] > 60 and w["kat"] in (0, 8) and any(q == w["pid"] for q, _ in surecler("/usr/bin/osascript"))) for w in yard("liste")), sn, "pencere", .5); n = "%.1f sn" % (time.time() - t)
+        except AssertionError: n = "%d sn'de çıkmadı" % sn
+        return n
+    @sina("Deney: uyarı penceresinin çıkma süresi")
+    def _():
+        o = ["doğrudan " + gorunme(lambda: subprocess.Popen(["/usr/bin/osascript", "-e", 'display dialog "deneme" buttons {"OK"}']))]; B = APP + "/Contents/MacOS/kurulum"; ilk = open(B, encoding="utf-8").read()
+        for ad, f in (("bugünkü", lambda b: b), ("geri dönen", geri), ("temiz ortam", temiz), ("bugünkü tekrar", lambda b: b)):
+            b = os.path.join(CEKME, "Deney.app"); shutil.rmtree(b, ignore_errors=True); cal("/usr/bin/ditto", APP, b); open(b + "/Contents/Resources/Dosyalar/gorunum.py", "w").write('raise RuntimeError("deneme hatasi")\n'); open(b + "/Contents/MacOS/kurulum", "w", encoding="utf-8").write(f(ilk))
+            o.append(ad + " " + gorunme(lambda: cal("/usr/bin/open", "-n", b))); print("   ", o[-1], flush=True); masaustu("deney-" + ad.replace(" ", "-")); cal("/usr/bin/pkill", "-x", "osascript"); time.sleep(4)
+        return "; ".join(o)
 @sina("Pencere hata yüzünden açılamazsa kullanıcıya söyleniyor")
 def _():
     b = os.path.join(CEKME, "Bozuk.app"); cal("/usr/bin/ditto", APP, b); open(b + "/Contents/Resources/Dosyalar/gorunum.py", "w").write('raise RuntimeError("deneme hatasi")\n'); cal("/usr/bin/open", "-n", b)
