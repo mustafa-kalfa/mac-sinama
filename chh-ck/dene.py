@@ -137,7 +137,7 @@ def _():
     yeni = os.path.join(CEKME, "yeni.zip")      # güncelleyicinin aradığı düzende küçük zip, denenen paketin içinden kurulur
     with zipfile.ZipFile(yeni, "w", zipfile.ZIP_DEFLATED) as z: z.write("%s/Contents/Resources/Dosyalar/%s-Extension.mcpb" % (APP, AD), "%s Uzantısı/Dosyalar/%s-Extension.mcpb" % (AD, AD))
     r = cal(sys.executable, os.path.join(BURA, "mac_dene.py"), "guncelleme", AD, ESKI, yeni, SUR, sure=300); print(r[1], flush=True); olmali(r[0] == 0, r[1][-600:]); return r[1].split("\n")[-1]
-def kaldir_bas(p, ad): p.tikla(85, 460); time.sleep(.8); y = p.ekran(ad); olmali("kaldırılsın" in y, "onay kartı çıkmadı: " + y[:300]); p.tikla(629, 410)
+def kaldir_bas(p, ad): p.tikla(85, 460); time.sleep(.8); y = p.ekran(ad); olmali("kaldırılsın" in y or "Remove the" in y, "onay kartı çıkmadı: " + y[:300]); p.tikla(629, 410)
 @sina("Kaldır: onay kartı, veritabanı ve kayıtlar siliniyor", uzun=True)
 def _():
     p = pen[0] = Kur(APP); p.ekran("09-kurulu"); kaldir_bas(p, "10-kaldir-onay"); olana(lambda: not os.path.exists(DB), 40, "veritabanının silinmesi"); time.sleep(2); y = p.ekran("11-kaldirildi")
