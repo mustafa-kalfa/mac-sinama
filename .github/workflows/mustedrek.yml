@@ -1,0 +1,53 @@
+name: Müstedrek Mac denemesi
+
+on:
+  workflow_dispatch:
+    inputs:
+      depo:
+        description: Paketin alınacağı depo
+        default: mustafa-kalfa/samileye-kitap-ekle
+      etiket:
+        description: Sürüm etiketi (boşsa son yayın)
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  sina:
+    name: ${{ matrix.ad }}
+    runs-on: ${{ matrix.makine }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { ad: Apple Silicon, makine: macos-26, kisa: arm64 }
+          - { ad: Intel, makine: macos-26-intel, kisa: x64 }
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Paketi indir ve aç
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DEPO: ${{ inputs.depo }}
+          ETIKET: ${{ inputs.etiket }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/indirilen" "$RUNNER_TEMP/paket"
+          if [ -n "$ETIKET" ]; then
+            gh release download "$ETIKET" -R "$DEPO" -p '*mac.zip' -D "$RUNNER_TEMP/indirilen"
+          else
+            gh release download -R "$DEPO" -p '*mac.zip' -D "$RUNNER_TEMP/indirilen"
+          fi
+          shasum -a 256 "$RUNNER_TEMP"/indirilen/*.zip
+          ditto -x -k "$RUNNER_TEMP"/indirilen/*.zip "$RUNNER_TEMP/paket"
+          find "$RUNNER_TEMP/paket" -maxdepth 3
+      - name: Kur, aç, kaldır
+        run: node sina.mjs "$RUNNER_TEMP/paket" "$GITHUB_WORKSPACE/cikti"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: sonuc-${{ matrix.kisa }}
+          path: cikti
+          retention-days: 14
