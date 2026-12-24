@@ -42,7 +42,12 @@ class Kur:
         t = time.time(); r = cal("/usr/bin/open", "-n", app); olmali(r[0] == 0, "open: " + r[1])
         s.pid = olana(lambda: next((p for p, c in surecler(KOK + "/") if "/python/bin/" in c and "runpy" in c), None), 60, "kurulum süreci")
         s.w = olana(lambda: pencere(s.pid), 40, "kurulum penceresi"); s.sure = time.time() - t; time.sleep(9); s.w = pencere(s.pid) or s.w      # açılış animasyonu
-    def one(s): cal("/usr/bin/osascript", "-e", 'tell application "System Events" to set frontmost of (first process whose unix id is %d) to true' % s.pid, sure=20); time.sleep(.6)
+    def one(s):      # pencere öne gelmeden yapılan ilk tıklama Mac'te yalnız pencereyi öne alır
+        for _ in range(12):
+            r = cal("/usr/bin/osascript", "-e", 'tell application "System Events"', "-e", "set frontmost of (first process whose unix id is %d) to true" % s.pid, "-e", "delay 0.4", "-e", "return unix id of first process whose frontmost is true", "-e", "end tell", sure=30)[1]
+            if r.strip().endswith(str(s.pid)): break
+            time.sleep(.5)
+        time.sleep(.5)
     def tikla(s, x, y): w = pencere(s.pid); s.one(); cal(YARD, "tikla", str(w["x"] + x), str(w["y"] + w["h"] - 594 + y)); time.sleep(.5)
     def ekran(s, ad, dil=None): y = os.path.join(CIK, ad + ".png"); cal("/usr/sbin/screencapture", "-x", "-o", "-l%d" % s.w["id"], y); return " | ".join(yard("oku", y, *([dil] if dil else [])) or [])
     def yazi(s, desen, sn, ad): 
@@ -110,6 +115,10 @@ def _():
 def uzanti_koy():      # Claude'da oturum açık olmadığı için Yükle'nin yaptığı iş elle yapılır
     if glob.glob(DES + "/Claude/Claude Extensions/*/manifest.json"): return "uzantıyı Claude yükledi"
     d = DES + "/Claude/Claude Extensions/local.mcpb.hadis.%s-extension" % k; os.makedirs(d); zipfile.ZipFile(VERI + "/uygulama/%s-Extension.mcpb" % AD).extractall(d); return "uzantı elle yerleştirildi"
+def claude_kapat():      # paket verilince Claude geç açılıp pencerenin önüne geçebilir: önce açılması beklenir
+    try: olana(lambda: surecler("/Applications/Claude.app/Contents/MacOS/"), 30, "Claude'un açılması")
+    except AssertionError: pass
+    time.sleep(4); cal("/usr/bin/pkill", "-x", "Claude"); olana(lambda: not surecler("/Applications/Claude.app/Contents/MacOS/"), 15, "Claude'un kapanması"); time.sleep(1)
 def uzanti_kaldir(): cal("/usr/bin/pkill", "-x", "Claude"); shutil.rmtree(DES + "/Claude/Claude Extensions")
 @sina("Uzantı Claude'da görününce satır Eklendi oluyor", uzun=True)
 def _(): cal("/usr/bin/pkill", "-x", "Claude"); time.sleep(2); n = uzanti_koy(); p = pen[0]; p.one(); p.yazi("Eklendi", 15, "07-eklendi"); return n
@@ -137,7 +146,11 @@ def _():
     yeni = os.path.join(CEKME, "yeni.zip")      # güncelleyicinin aradığı düzende küçük zip, denenen paketin içinden kurulur
     with zipfile.ZipFile(yeni, "w", zipfile.ZIP_DEFLATED) as z: z.write("%s/Contents/Resources/Dosyalar/%s-Extension.mcpb" % (APP, AD), "%s Uzantısı/Dosyalar/%s-Extension.mcpb" % (AD, AD))
     r = cal(sys.executable, os.path.join(BURA, "mac_dene.py"), "guncelleme", AD, ESKI, yeni, SUR, sure=300); print(r[1], flush=True); olmali(r[0] == 0, r[1][-600:]); return r[1].split("\n")[-1]
-def kaldir_bas(p, ad): p.tikla(85, 460); time.sleep(.8); y = p.ekran(ad); olmali("kaldırılsın" in y or "Remove the" in y, "onay kartı çıkmadı: " + y[:300]); p.tikla(629, 410)
+def kaldir_bas(p, ad):
+    for _ in range(3):
+        p.tikla(85, 460); time.sleep(1.2); y = p.ekran(ad)
+        if "kaldırılsın" in y or "Remove the" in y: break
+    olmali("kaldırılsın" in y or "Remove the" in y, "onay kartı çıkmadı: " + y[:300]); p.tikla(629, 410)
 @sina("Kaldır: onay kartı, veritabanı ve kayıtlar siliniyor", uzun=True)
 def _():
     p = pen[0] = Kur(APP); p.ekran("09-kurulu"); kaldir_bas(p, "10-kaldir-onay"); olana(lambda: not os.path.exists(DB), 40, "veritabanının silinmesi"); time.sleep(2); y = p.ekran("11-kaldirildi")
@@ -146,7 +159,7 @@ def _():
 def _(): p = pen[0]; uzanti_kaldir(); olana(lambda: not os.path.exists(VERI + "/python"), 15, "Python'ın silinmesi"); time.sleep(1); p.one(); y = p.ekran("12-claude-dan-da"); p.kapat(); return "kalan: %s | %s" % (", ".join(sorted(os.listdir(VERI))), y[:300])
 @sina("Pencere kapandıktan sonra uzantı Claude'dan kaldırılıyor: Python yine siliniyor", uzun=True)
 def _():
-    p = Kur(APP); p.tikla(745, 460); olana(lambda: os.path.isfile(VERI + "/python/bin/python3.13") and os.path.isfile(VERI + "/uygulama/%s-Extension.mcpb" % AD), 60, "yeniden kurulum"); time.sleep(6); cal("/usr/bin/pkill", "-x", "Claude"); uzanti_koy(); p.kapat()
+    p = Kur(APP); p.tikla(745, 460); olana(lambda: os.path.isfile(VERI + "/python/bin/python3.13") and os.path.isfile(VERI + "/uygulama/%s-Extension.mcpb" % AD), 60, "yeniden kurulum"); claude_kapat(); uzanti_koy(); p.kapat()
     p = Kur(APP); kaldir_bas(p, "14-ikinci-kaldir"); time.sleep(5); p.kapat(); olmali(os.path.isdir(VERI + "/python"), "Python uzantı dururken silindi"); time.sleep(12); olmali(os.path.isdir(VERI + "/python"), "Python uzantı dururken silindi"); uzanti_kaldir(); t = time.time(); olana(lambda: not os.path.exists(VERI + "/python"), 25, "Python'ın silinmesi"); time.sleep(1); return "%.0f sn sonra silindi, kalan: %s" % (time.time() - t, os.listdir(VERI) if os.path.isdir(VERI) else "hiçbir şey")
 @sina("Pencere hata yüzünden açılamazsa kullanıcıya söyleniyor")
 def _():
