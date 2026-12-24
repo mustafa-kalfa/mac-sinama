@@ -13,6 +13,10 @@ on:
       yalniz:
         description: Yalnız adı bu desene uyan denemeler (boş bırakılırsa hepsi)
         default: ''
+      uzantilar:
+        default: '["CHH", "CK"]'
+      makineler:
+        default: '["macos-26", "macos-26-intel"]'
 
 # Taslak sürümü yalnız yazma yetkisi görebilir; başka bir şey yazılmaz.
 permissions:
@@ -20,17 +24,14 @@ permissions:
 
 jobs:
   sina:
-    name: ${{ matrix.uzanti }} ${{ matrix.kisa }}
+    name: ${{ matrix.uzanti }} ${{ matrix.makine == 'macos-26' && 'arm64' || 'x64' }}
     runs-on: ${{ matrix.makine }}
     timeout-minutes: 75
     strategy:
       fail-fast: false
       matrix:
-        uzanti: [CHH, CK]
-        makine: [macos-26, macos-26-intel]
-        include:
-          - { makine: macos-26, kisa: arm64 }
-          - { makine: macos-26-intel, kisa: x64 }
+        uzanti: ${{ fromJSON(inputs.uzantilar) }}
+        makine: ${{ fromJSON(inputs.makineler) }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -62,6 +63,6 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: chh-ck-${{ matrix.uzanti }}-${{ matrix.kisa }}
+          name: chh-ck-${{ matrix.uzanti }}-${{ matrix.makine == 'macos-26' && 'arm64' || 'x64' }}
           path: cikti
           retention-days: 14
