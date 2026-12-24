@@ -4,7 +4,7 @@ KISA=true ise veritabanı indirilmez, yalnız pencere, düğme, uyarı ve günce
 import sys, os, re, json, glob, time, shutil, signal, hashlib, zipfile, platform, plistlib, subprocess, unicodedata
 AD, PAKET, ESKI, YARD, CIK = sys.argv[1:6]; KISA = os.environ.get("KISA") == "true"; YALNIZ = os.environ.get("YALNIZ") or ""; k = AD.lower(); CIK = os.path.abspath(CIK); os.makedirs(CIK, exist_ok=True)
 SUR = {"CHH": "2.7.1", "CK": "1.8.1"}[AD]; DBAD = AD + "_Veri_Tabani.sqlite"; ZIP_BOY = {"CHH": 1542128511, "CK": 1382620932}[AD]
-IZ = {"CHH": "9679d048d87b28821726a6066d1b52e014574079042dd3d1a7b91f3364cf8ab0", "CK": "5d3aaf4346df1c815051fd651bd7dc54958e7aae066cac7f1513d6b291738c4a"}[AD]
+IZ = {"CHH": "26e6643a9ba1c23855ff6f2280dfb96f5563b5a0bf8af55cc22fa45dc1836b4a", "CK": "245e1862e21b6c59719d14959aa0f8c13ec238197ae3b65183e39cac23581427"}[AD]
 EV = os.path.expanduser("~"); DES = os.path.join(EV, "Library", "Application Support"); VERI = os.path.join(DES, AD); KOK = os.path.join(VERI, "kurulum"); DB = os.path.join(VERI, DBAD); GUN = os.path.join(VERI, "kurulum-hata.log")
 MIM = "arm64" if platform.machine() == "arm64" else "x86_64"; BURA = os.path.dirname(os.path.abspath(__file__)); CEKME = os.path.join(CIK, "..", "calisma-" + k); os.makedirs(CEKME, exist_ok=True)
 sonuc = []; T0 = time.time(); nfc = lambda s: unicodedata.normalize("NFC", s)
@@ -84,6 +84,13 @@ def _():
 def _():
     os.makedirs(VERI, exist_ok=True); open(VERI + "/dil.txt", "w").write("tr"); p = pen[0] = Kur(APP); y = p.ekran("02-hazir"); d = re.sub(r"[^0-9a-f]", "", y.lower())
     olmali("Kur'a bas" in y or "Kur" in y, y[:300]); return ("parmak izi okundu" if IZ[:16] in d else "parmak izi görüntüden okunamadı") + " | " + y[:400]
+@sina("Dil düğmesi: tıklanan dile geçiyor")
+def _():
+    p = pen[0]; n = []
+    for x, kod in ((783, "en"), (720, "ar"), (657, "tr")):
+        p.tikla(x, 51); olana(lambda: open(VERI + "/dil.txt").read().strip() == kod, 15, "dilin %s olması" % kod); time.sleep(1.5); y = p.ekran("03-dil-" + kod, "ar" if kod == "ar" else None); n.append(y[:60])
+        olmali({"en": AD + " Extension", "tr": "Veritaban"}.get(kod, AD) in y, kod + ": " + y[:300])
+    return " / ".join(n)
 @sina("Kur: indirme başlıyor, Python ve dosyalar yerleşiyor", uzun=True)
 def _():
     p = pen[0]; veri["t"] = time.time(); p.tikla(745, 460); olana(lambda: os.path.isfile(VERI + "/uygulama/%s_mcp.py" % k), 40, "dosyaların yerleşmesi"); olana(lambda: os.path.isfile(VERI + "/python/bin/python3.13"), 40, "Python'ın yerleşmesi")
