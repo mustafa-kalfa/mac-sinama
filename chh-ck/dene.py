@@ -3,8 +3,8 @@ Kullanım: python3 dene.py <CHH|CK> <mac.zip> <eski sürümün zip'i> <yardımc�
 KISA=true ise veritabanı indirilmez, yalnız pencere, düğme, uyarı ve güncelleme denenir. YALNIZ=<desen> yalnız adı uyan denemeleri çalıştırır."""
 import sys, os, re, json, glob, time, shutil, signal, hashlib, zipfile, platform, plistlib, subprocess, unicodedata
 AD, PAKET, ESKI, YARD, CIK = sys.argv[1:6]; KISA = os.environ.get("KISA") == "true"; YALNIZ = os.environ.get("YALNIZ") or ""; k = AD.lower(); CIK = os.path.abspath(CIK); os.makedirs(CIK, exist_ok=True)
-SUR = {"CHH": "2.7.0", "CK": "1.8.0"}[AD]; DBAD = AD + "_Veri_Tabani.sqlite"; ZIP_BOY = {"CHH": 1542128511, "CK": 1382620932}[AD]
-IZ = {"CHH": "9d3830e63394e008d649c9c902b7e1d198e35b75c8aea4fdeb65db9e863798c9", "CK": "4e56a100056fbfede949dad9d6e7dbaf82396fa2665da577c7218e7d77f7414c"}[AD]
+SUR = {"CHH": "2.7.1", "CK": "1.8.1"}[AD]; DBAD = AD + "_Veri_Tabani.sqlite"; ZIP_BOY = {"CHH": 1542128511, "CK": 1382620932}[AD]
+IZ = {"CHH": "9679d048d87b28821726a6066d1b52e014574079042dd3d1a7b91f3364cf8ab0", "CK": "5d3aaf4346df1c815051fd651bd7dc54958e7aae066cac7f1513d6b291738c4a"}[AD]
 EV = os.path.expanduser("~"); DES = os.path.join(EV, "Library", "Application Support"); VERI = os.path.join(DES, AD); KOK = os.path.join(VERI, "kurulum"); DB = os.path.join(VERI, DBAD); GUN = os.path.join(VERI, "kurulum-hata.log")
 MIM = "arm64" if platform.machine() == "arm64" else "x86_64"; BURA = os.path.dirname(os.path.abspath(__file__)); CEKME = os.path.join(CIK, "..", "calisma-" + k); os.makedirs(CEKME, exist_ok=True)
 sonuc = []; T0 = time.time(); nfc = lambda s: unicodedata.normalize("NFC", s)
@@ -89,7 +89,15 @@ def _():
     return "%.0f MB'ta kesildi, hız %.0f MB/sn | %s" % (veri["n"] / 2**20, veri["n"] / 2**20 / (time.time() - veri["t"]), y[:350])
 @sina("Gerçek Claude masaüstü: ilk açılış")
 def _():
-    olmali(os.path.isdir("/Applications/Claude.app"), "Claude kurulamadı (brew)"); cal("/usr/bin/open", "-a", "Claude"); olana(lambda: os.path.isdir(DES + "/Claude"), 60, "Claude'un veri klasörü"); time.sleep(12); masaustu("04-claude-acilis")
+    olmali(os.path.isdir("/Applications/Claude.app"), "Claude kurulamadı (brew)"); cal("/usr/bin/open", "-a", "Claude"); 
+    try: olana(lambda: os.path.isdir(DES + "/Claude"), 90, "Claude'un veri klasörü")
+    except AssertionError:      # neden açılmadığını günlüğe yaz
+        print("   ", os.listdir(DES), "\n", [c[:160] for _, c in surecler("/Applications/Claude.app")], "\n", cal("/usr/bin/codesign", "--verify", "--deep", "--strict", "/Applications/Claude.app")[1][-400:], "\n", cal("/usr/sbin/spctl", "-a", "-vv", "/Applications/Claude.app")[1][-300:])
+        try: print(cal("/Applications/Claude.app/Contents/MacOS/Claude", sure=20))
+        except subprocess.TimeoutExpired as e: print("doğrudan açılınca 20 sn çalıştı:", (e.output or b"")[-1500:])
+        print(cal("/usr/bin/log", "show", "--last", "3m", "--style", "compact", "--predicate", 'process == "Claude" OR eventMessage CONTAINS "com.anthropic"', sure=60)[1][-3500:], flush=True)
+        if not os.path.isdir(DES + "/Claude"): raise
+    time.sleep(12); masaustu("04-claude-acilis")
     v = plistlib.load(open("/Applications/Claude.app/Contents/Info.plist", "rb")); cal("/usr/bin/pkill", "-x", "Claude"); time.sleep(3)
     return "Claude %s, .mcpb türü: %s" % (v.get("CFBundleShortVersionString"), "var" if "mcpb" in json.dumps(v.get("CFBundleDocumentTypes", []), default=str) else "YOK")
 os.makedirs(DES + "/Claude", exist_ok=True)
@@ -99,12 +107,12 @@ def _():
     olmali(simdi >= once or os.path.isfile(DB), "baştan başladı: %d -> %d" % (once, simdi)); time.sleep(12); masaustu("06-claude-yukleme"); a = [w for w in yard("liste") if w["sahip"] == "Claude"]
     m = json.loads(zipfile.ZipFile(VERI + "/uygulama/%s-Extension.mcpb" % AD).read("manifest.json")); c = m["server"]["mcp_config"]["command"]; olmali(c == VERI + "/python/bin/python3.13" and m["server"]["type"] == "binary", "paketin komutu " + c)
     return "sürer yazısı: %s; Claude pencereleri: %s; ekrandaki yazı: %s" % ("var" if "kaldığı yerden" in y else "yok", len(a), " | ".join(yard("oku", CIK + "/06-claude-yukleme.png") or [])[:500])
+def uzanti_koy():      # Claude'da oturum açık olmadığı için Yükle'nin yaptığı iş elle yapılır
+    if glob.glob(DES + "/Claude/Claude Extensions/*/manifest.json"): return "uzantıyı Claude yükledi"
+    d = DES + "/Claude/Claude Extensions/local.mcpb.hadis.%s-extension" % k; os.makedirs(d); zipfile.ZipFile(VERI + "/uygulama/%s-Extension.mcpb" % AD).extractall(d); return "uzantı elle yerleştirildi"
+def uzanti_kaldir(): cal("/usr/bin/pkill", "-x", "Claude"); shutil.rmtree(DES + "/Claude/Claude Extensions")
 @sina("Uzantı Claude'da görününce satır Eklendi oluyor", uzun=True)
-def _():
-    cal("/usr/bin/pkill", "-x", "Claude"); time.sleep(2); d = DES + "/Claude/Claude Extensions/local.mcpb.hadis.%s-extension" % k      # Claude'da oturum açık olmadığı için Yükle'nin yaptığı iş elle yapılır
-    if not glob.glob(DES + "/Claude/Claude Extensions/*/manifest.json"): os.makedirs(d); zipfile.ZipFile(VERI + "/uygulama/%s-Extension.mcpb" % AD).extractall(d); n = "uzantı elle yerleştirildi"
-    else: n = "uzantıyı Claude yükledi"
-    p = pen[0]; p.one(); p.yazi("Eklendi", 15, "07-eklendi"); return n
+def _(): cal("/usr/bin/pkill", "-x", "Claude"); time.sleep(2); n = uzanti_koy(); p = pen[0]; p.one(); p.yazi("Eklendi", 15, "07-eklendi"); return n
 @sina("Veritabanı iniyor, açılıyor, Hazır yazıyor", uzun=True)
 def _():
     son = [0]
@@ -129,13 +137,17 @@ def _():
     yeni = os.path.join(CEKME, "yeni.zip")      # güncelleyicinin aradığı düzende küçük zip, denenen paketin içinden kurulur
     with zipfile.ZipFile(yeni, "w", zipfile.ZIP_DEFLATED) as z: z.write("%s/Contents/Resources/Dosyalar/%s-Extension.mcpb" % (APP, AD), "%s Uzantısı/Dosyalar/%s-Extension.mcpb" % (AD, AD))
     r = cal(sys.executable, os.path.join(BURA, "mac_dene.py"), "guncelleme", AD, ESKI, yeni, SUR, sure=300); print(r[1], flush=True); olmali(r[0] == 0, r[1][-600:]); return r[1].split("\n")[-1]
+def kaldir_bas(p, ad): p.tikla(85, 460); time.sleep(.8); y = p.ekran(ad); olmali("kaldırılsın" in y, "onay kartı çıkmadı: " + y[:300]); p.tikla(629, 410)
 @sina("Kaldır: onay kartı, veritabanı ve kayıtlar siliniyor", uzun=True)
 def _():
-    p = pen[0] = Kur(APP); p.ekran("09-kurulu"); p.tikla(85, 460); time.sleep(.8); y = p.ekran("10-kaldir-onay"); olmali("kaldırılsın" in y, "onay kartı çıkmadı: " + y[:300]); p.tikla(629, 410); olana(lambda: not os.path.exists(DB), 40, "veritabanının silinmesi"); time.sleep(2); y = p.ekran("11-kaldirildi")
-    olmali(k + "-extension" not in open(EV + "/.codex/config.toml").read(), "Codex kaydı duruyor"); olmali(k + "-extension" not in open(EV + "/.gemini/config/mcp_config.json").read(), "Antigravity kaydı duruyor"); p.kapat(); return "kalan: %s | %s" % (", ".join(sorted(os.listdir(VERI))), y[:300])
-@sina("Uzantı Claude'dan da kaldırılınca geride kalan", uzun=True)
+    p = pen[0] = Kur(APP); p.ekran("09-kurulu"); kaldir_bas(p, "10-kaldir-onay"); olana(lambda: not os.path.exists(DB), 40, "veritabanının silinmesi"); time.sleep(2); y = p.ekran("11-kaldirildi")
+    olmali(k + "-extension" not in open(EV + "/.codex/config.toml").read(), "Codex kaydı duruyor"); olmali(k + "-extension" not in open(EV + "/.gemini/config/mcp_config.json").read(), "Antigravity kaydı duruyor"); return "kalan: %.0f MB, %s | %s" % (klasor_mb(VERI), ", ".join(sorted(os.listdir(VERI))), y[:300])
+@sina("Pencere açıkken uzantı Claude'dan da kaldırılıyor: Python siliniyor", uzun=True)
+def _(): p = pen[0]; uzanti_kaldir(); olana(lambda: not os.path.exists(VERI + "/python"), 15, "Python'ın silinmesi"); time.sleep(1); p.one(); y = p.ekran("12-claude-dan-da"); p.kapat(); return "kalan: %s | %s" % (", ".join(sorted(os.listdir(VERI))), y[:300])
+@sina("Pencere kapandıktan sonra uzantı Claude'dan kaldırılıyor: Python yine siliniyor", uzun=True)
 def _():
-    shutil.rmtree(DES + "/Claude/Claude Extensions"); a = "%.0f MB: %s" % (klasor_mb(VERI), ", ".join(sorted(os.listdir(VERI)))); p = Kur(APP); p.tikla(85, 460); time.sleep(.8); p.tikla(629, 410); time.sleep(5); p.ekran("12-ikinci-kaldir"); p.kapat(); return a + " | Kaldır'a ikinci kez basınca: " + ", ".join(sorted(os.listdir(VERI)))
+    p = Kur(APP); p.tikla(745, 460); olana(lambda: os.path.isfile(VERI + "/python/bin/python3.13") and os.path.isfile(VERI + "/uygulama/%s-Extension.mcpb" % AD), 60, "yeniden kurulum"); time.sleep(6); cal("/usr/bin/pkill", "-x", "Claude"); uzanti_koy(); p.kapat()
+    p = Kur(APP); kaldir_bas(p, "14-ikinci-kaldir"); time.sleep(5); p.kapat(); olmali(os.path.isdir(VERI + "/python"), "Python uzantı dururken silindi"); time.sleep(12); olmali(os.path.isdir(VERI + "/python"), "Python uzantı dururken silindi"); uzanti_kaldir(); t = time.time(); olana(lambda: not os.path.exists(VERI + "/python"), 25, "Python'ın silinmesi"); time.sleep(1); return "%.0f sn sonra silindi, kalan: %s" % (time.time() - t, os.listdir(VERI) if os.path.isdir(VERI) else "hiçbir şey")
 @sina("Pencere hata yüzünden açılamazsa kullanıcıya söyleniyor")
 def _():
     b = os.path.join(CEKME, "Bozuk.app"); cal("/usr/bin/ditto", APP, b); open(b + "/Contents/Resources/Dosyalar/gorunum.py", "w").write('raise RuntimeError("deneme hatasi")\n'); cal("/usr/bin/open", "-n", b)
