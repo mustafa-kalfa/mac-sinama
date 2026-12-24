@@ -4,7 +4,7 @@ KISA=true ise veritabanı indirilmez, yalnız pencere, düğme, uyarı ve günce
 import sys, os, re, json, glob, time, shutil, signal, hashlib, zipfile, platform, plistlib, subprocess, unicodedata
 AD, PAKET, ESKI, YARD, CIK = sys.argv[1:6]; KISA = os.environ.get("KISA") == "true"; YALNIZ = os.environ.get("YALNIZ") or ""; k = AD.lower(); CIK = os.path.abspath(CIK); os.makedirs(CIK, exist_ok=True)
 SUR = {"CHH": "2.7.1", "CK": "1.8.1"}[AD]; DBAD = AD + "_Veri_Tabani.sqlite"; ZIP_BOY = {"CHH": 1542128511, "CK": 1382620932}[AD]
-IZ = {"CHH": "26e6643a9ba1c23855ff6f2280dfb96f5563b5a0bf8af55cc22fa45dc1836b4a", "CK": "245e1862e21b6c59719d14959aa0f8c13ec238197ae3b65183e39cac23581427"}[AD]
+IZ = {"CHH": "1382172de132f3cf064119bee914da77fe62099dd6c0153d3333091df078c538", "CK": "fce4007c11f1c7355fd418b08e3538a2962fec2b4c02eaf0d10d1f070dcf7a0e"}[AD]
 EV = os.path.expanduser("~"); DES = os.path.join(EV, "Library", "Application Support"); VERI = os.path.join(DES, AD); KOK = os.path.join(VERI, "kurulum"); DB = os.path.join(VERI, DBAD); GUN = os.path.join(VERI, "kurulum-hata.log")
 MIM = "arm64" if platform.machine() == "arm64" else "x86_64"; BURA = os.path.dirname(os.path.abspath(__file__)); CEKME = os.path.join(CIK, "..", "calisma-" + k); os.makedirs(CEKME, exist_ok=True)
 sonuc = []; T0 = time.time(); nfc = lambda s: unicodedata.normalize("NFC", s)
@@ -84,13 +84,14 @@ def _():
 def _():
     os.makedirs(VERI, exist_ok=True); open(VERI + "/dil.txt", "w").write("tr"); p = pen[0] = Kur(APP); y = p.ekran("02-hazir"); d = re.sub(r"[^0-9a-f]", "", y.lower())
     olmali("Kur'a bas" in y or "Kur" in y, y[:300]); return ("parmak izi okundu" if IZ[:16] in d else "parmak izi görüntüden okunamadı") + " | " + y[:400]
-@sina("Dil düğmesi: tıklanan dile geçiyor")
+@sina("Dil düğmesi: tıklanan dile geçiyor, taşınan pencere yerinde kalıyor")
 def _():
-    p = pen[0]; n = []
+    p = pen[0]; n = []; w = pencere(p.pid); ilk = (w["x"], w["y"]); p.one()
+    r = cal("/usr/bin/osascript", "-e", 'tell application "System Events" to set position of window 1 of (first process whose unix id is %d) to {%d, %d}' % (p.pid, max(0, ilk[0] - 45), ilk[1] + 38), sure=30); time.sleep(1); w = pencere(p.pid); yer = (w["x"], w["y"]); olmali(yer != ilk, "pencere taşınamadı: %s %s" % (ilk, r[1]))
     for x, kod in ((783, "en"), (720, "ar"), (657, "tr")):
         p.tikla(x, 51); olana(lambda: open(VERI + "/dil.txt").read().strip() == kod, 15, "dilin %s olması" % kod); time.sleep(1.5); y = p.ekran("03-dil-" + kod, "ar" if kod == "ar" else None); n.append(y[:60])
-        olmali({"en": AD + " Extension", "tr": "Veritaban"}.get(kod, AD) in y, kod + ": " + y[:300])
-    return " / ".join(n)
+        olmali({"en": AD + " Extension", "tr": "Veritaban"}.get(kod, AD) in y, kod + ": " + y[:300]); w = pencere(p.pid); olmali((w["x"], w["y"]) == yer, "%s seçilince pencere %s yerinden %s yerine gitti" % (kod, yer, (w["x"], w["y"])))
+    return "%s -> %s, üç dilde de yerinde | " % (ilk, yer) + " / ".join(n)
 @sina("Kur: indirme başlıyor, Python ve dosyalar yerleşiyor", uzun=True)
 def _():
     p = pen[0]; veri["t"] = time.time(); p.tikla(745, 460); olana(lambda: os.path.isfile(VERI + "/uygulama/%s_mcp.py" % k), 40, "dosyaların yerleşmesi"); olana(lambda: os.path.isfile(VERI + "/python/bin/python3.13"), 40, "Python'ın yerleşmesi")
@@ -139,6 +140,10 @@ def _():
     olana(bak, 2400, "veritabanının hazır olması", 1); t = time.time() - veri["t"]; p = pen[0]; p.one(); y = p.yazi("Hazır", 20, "08-hazir"); kal = [f for f in os.listdir(VERI) if "indir" in f]; olmali(not kal, "artık kaldı: %s" % kal); return "toplam %.0f sn, veritabanı %d bayt" % (t, boy(DB))
 @sina("Kapat: süreç bitiyor, geçici kopya siliniyor", uzun=True)
 def _(): pen[0].kapat(); return ", ".join(sorted(os.listdir(VERI)))
+@sina("Veritabanı hazırken Kur: Yükle'ye basılmadan Kurulum tamam yazmıyor", uzun=True)
+def _():
+    uzanti_kaldir(); p = Kur(APP); p.tikla(745, 460); p.yazi("Son bir ad", 30, "08b-yukle-bekliyor"); y = p.ekran("08b-yukle-bekliyor"); olmali("Kurulum tamam" not in y, y[:500])
+    claude_kapat(); n = uzanti_koy(); p.one(); p.yazi("Kurulum tamam", 20, "08c-tamam"); z = p.ekran("08c-tamam"); olmali("Son bir ad" not in z, z[:500]); p.kapat(); return n
 @sina("Codex ve Antigravity kaydı uzantının kendi Python'ını gösteriyor", uzun=True)
 def _():
     t = open(EV + "/.codex/config.toml", encoding="utf-8").read(); g = json.load(open(EV + "/.gemini/config/mcp_config.json", encoding="utf-8"))["mcpServers"][k + "-extension"]; olmali(VERI + "/python/bin/python3.13" in t and 'model = "x"' in t, t); olmali(g["command"] == VERI + "/python/bin/python3.13", str(g))
