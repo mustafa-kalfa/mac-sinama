@@ -22,8 +22,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { ad: Apple Silicon, makine: macos-26, kisa: arm64 }
-          - { ad: Intel, makine: macos-26-intel, kisa: x64 }
+          - { ad: "Apple Silicon, macOS 26", makine: macos-26, kisa: arm64-26 }
+          - { ad: "Apple Silicon, macOS 15", makine: macos-15, kisa: arm64-15 }
+          - { ad: "Intel, macOS 26", makine: macos-26-intel, kisa: x64 }
     steps:
       - uses: actions/checkout@v7
         with:
